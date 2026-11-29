@@ -9,7 +9,7 @@ import logging
 import os
 
 from . import node, visgraph, writers
-from .anutils import expand_sources, infer_root, resolve_import
+from .anutils import _warn_on_namespace_root_import, expand_sources, infer_root, resolve_import
 
 __all__ = [
     "ImportVisitor",
@@ -93,8 +93,11 @@ class ImportVisitor(ast.NodeVisitor):
         self.modules = {}  # modname: {dep0, dep1, ...}
         self.fullpaths = {}  # modname: fullpath
         self.logger = logger
+        self._absolute_imports = set()
         self.root = root if root is not None else infer_root(filenames)
         self.analyze(filenames)
+        if root is None:
+            _warn_on_namespace_root_import(self.root, filenames, self._absolute_imports, self.logger)
 
     @classmethod
     def from_sources(cls, sources, logger=None):
@@ -117,6 +120,7 @@ class ImportVisitor(ast.NodeVisitor):
         self.modules = {}
         self.fullpaths = {}
         self.logger = logger or logging.getLogger(__name__)
+        self._absolute_imports = set()
         self.root = ""
         for source, module_name in sources:
             if isinstance(source, ast.AST):
@@ -199,9 +203,12 @@ class ImportVisitor(ast.NodeVisitor):
             f"{self.current_module}:{node.lineno}: Import {[alias.name for alias in node.names]}"
         )
         for alias in node.names:
+            self._absolute_imports.add(alias.name)
             self.add_dependency(alias.name)  # alias.asname not relevant for our purposes
 
     def visit_ImportFrom(self, node):
+        if node.level == 0 and node.module:
+            self._absolute_imports.add(node.module)
         # from foo import bar — bar could be a symbol or a submodule.
         if node.module:
             self.logger.debug(
