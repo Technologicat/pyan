@@ -242,6 +242,25 @@ def _has_project_root_marker(directory):
     )
 
 
+def _warn_on_namespace_root_import(root, filenames, absolute_imports, diagnostic_logger):
+    """Warn when imports suggest an inferred root is itself a namespace package."""
+    root = os.path.abspath(root)
+    name = os.path.basename(root)
+    target = min((module for module in absolute_imports if module.split(".", 1)[0] == name), default=None)
+    if target is None or not filenames or _has_project_root_marker(root):
+        return
+    # Use the original input paths, including skipped files: infer_root saw those too.
+    # It already warns if it walked up, or started inside a regular package.
+    common = os.path.commonpath([os.path.dirname(os.path.abspath(file)) for file in filenames])
+    if common != root or os.path.isfile(os.path.join(os.path.dirname(root), "__init__.py")):
+        return
+    diagnostic_logger.warning(
+        f"The inferred root {root!r} is also the top-level name in absolute import {target!r}. "
+        f"If this is a top-level PEP 420 namespace package, the inferred module names may be wrong; "
+        f"pass --root explicitly to point at the namespace package's parent directory."
+    )
+
+
 def head(lst):
     if len(lst):
         return lst[0]
