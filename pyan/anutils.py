@@ -124,6 +124,7 @@ __all__ = [
     "resolve_import",
     "resolve_method_resolution_order",
     "split_qualified_name",
+    "warn_on_namespace_root_import",
 ]
 
 
@@ -242,7 +243,7 @@ def _has_project_root_marker(directory):
     )
 
 
-def _warn_on_namespace_root_import(root, filenames, absolute_imports, diagnostic_logger):
+def warn_on_namespace_root_import(root, filenames, absolute_imports, diagnostic_logger):
     """Warn when imports suggest an inferred root is itself a namespace package."""
     root = os.path.abspath(root)
     name = os.path.basename(root)

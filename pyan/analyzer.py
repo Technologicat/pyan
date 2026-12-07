@@ -14,7 +14,6 @@ from .anutils import (
     ExecuteInInnerScope,
     Scope,
     UnresolvedSuperCallError,
-    _warn_on_namespace_root_import,
     canonize_exprs,
     format_alias,
     get_ast_node_name,
@@ -26,6 +25,7 @@ from .anutils import (
     resolve_method_resolution_order,
     split_qualified_name,
     tail,
+    warn_on_namespace_root_import,
 )
 from .callgraph import CallGraph
 from .node import Flavor, Node
@@ -128,7 +128,7 @@ class CallGraphVisitor(ast.NodeVisitor):
         # Analyze.
         self.process()
         if root_was_inferred:
-            _warn_on_namespace_root_import(self.root, filenames, self._absolute_imports, self.logger)
+            warn_on_namespace_root_import(self.root, filenames, self._absolute_imports, self.logger)
 
     @classmethod
     def from_sources(cls, sources, logger=None,

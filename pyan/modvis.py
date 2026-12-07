@@ -9,7 +9,7 @@ import logging
 import os
 
 from . import node, visgraph, writers
-from .anutils import _warn_on_namespace_root_import, expand_sources, infer_root, resolve_import
+from .anutils import expand_sources, infer_root, resolve_import, warn_on_namespace_root_import
 
 __all__ = [
     "ImportVisitor",
@@ -94,10 +94,11 @@ class ImportVisitor(ast.NodeVisitor):
         self.fullpaths = {}  # modname: fullpath
         self.logger = logger
         self._absolute_imports = set()
-        self.root = root if root is not None else infer_root(filenames)
+        root_was_inferred = root is None
+        self.root = infer_root(filenames) if root_was_inferred else root
         self.analyze(filenames)
-        if root is None:
-            _warn_on_namespace_root_import(self.root, filenames, self._absolute_imports, self.logger)
+        if root_was_inferred:
+            warn_on_namespace_root_import(self.root, filenames, self._absolute_imports, self.logger)
 
     @classmethod
     def from_sources(cls, sources, logger=None):
