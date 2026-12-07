@@ -2,7 +2,11 @@
 
 ## 2.9.1 (in progress)
 
-*No user-visible changes yet.*
+### Fixed
+
+- **Analyzing the files of a top-level PEP 420 namespace package now warns that the module names may be wrong** ([#139](https://github.com/Technologicat/pyan/issues/139)).
+  - With the root inferred, the package directory itself became the root, so modules got bare names, imports of the package matched nothing, and the graph came out silently wrong — typically empty.
+  - The warning fires when an absolute import names the directory chosen as root, and suggests `--root`. The output itself is unchanged.
 
 
 ---
