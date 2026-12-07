@@ -14,6 +14,7 @@ from .anutils import (
     ExecuteInInnerScope,
     Scope,
     UnresolvedSuperCallError,
+    _warn_on_namespace_root_import,
     canonize_exprs,
     format_alias,
     get_ast_node_name,
@@ -113,7 +114,8 @@ class CallGraphVisitor(ast.NodeVisitor):
         # Infer root from filenames when not explicitly given.
         # This ensures namespace packages (directories without __init__.py)
         # get correct dotted module names.  See #117.
-        if root is None:
+        root_was_inferred = root is None
+        if root_was_inferred:
             root = infer_root(filenames)
         self.root = root
 
@@ -125,6 +127,8 @@ class CallGraphVisitor(ast.NodeVisitor):
 
         # Analyze.
         self.process()
+        if root_was_inferred:
+            _warn_on_namespace_root_import(self.root, filenames, self._absolute_imports, self.logger)
 
     @classmethod
     def from_sources(cls, sources, logger=None,
@@ -234,6 +238,7 @@ class CallGraphVisitor(ast.NodeVisitor):
         # Populated by visit_Import / visit_ImportFrom.
         # Used by expand_unknowns to constrain wildcard expansion.
         self.namespace_imports = {}  # e.g. {"mymod.func": {"os", "foo.bar"}}
+        self._absolute_imports = set()  # raw names for the inferred-root advisory
 
         # module name → set of names exposed by `from module import *`.
         # A value of None means __all__ was present but in a form we don't
@@ -876,10 +881,13 @@ class CallGraphVisitor(ast.NodeVisitor):
         # https://www.python.org/dev/peps/pep-0328/#id10
 
         for import_item in node.names:  # the names are modules
+            self._absolute_imports.add(import_item.name)
             self._record_import(import_item.name)
             self.analyze_module_import(import_item, node)
 
     def visit_ImportFrom(self, node):
+        if node.level == 0 and node.module:
+            self._absolute_imports.add(node.module)
         self.logger.debug(
             f"ImportFrom: from {node.module} import {[format_alias(x) for x in node.names]}, {self.filename}:{node.lineno}"
         )
