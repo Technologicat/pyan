@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.10.1 (in progress)
+
+*No user-visible changes yet.*
+
+
+---
+
 ## 2.10.0 (14 December 2026) — *Prime meridian*
 
 ### New
