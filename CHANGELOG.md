@@ -1,6 +1,10 @@
 # Changelog
 
-## 2.9.1 (in progress)
+## 2.10.0 (14 December 2026) — *Prime meridian*
+
+### New
+
+- **`pyan.anutils.warn_on_namespace_root_import`**: the check behind the namespace-package warning below, as public API.
 
 ### Fixed
 
