@@ -44,7 +44,7 @@ Version-specific source fixtures live in `tests/test_code_312/` (3.12+ syntax).
 
 GitHub Actions: test matrix across 3.10–3.15 on Linux plus macOS and Windows on 3.14 (`.github/workflows/ci.yml`), coverage on 3.14 via Codecov (`.github/workflows/coverage.yml`).
 
-**This repo tests its documentation.** `tests/test_docs.py` runs under `pytest`, so it runs in CI: it checks the README's table of contents against the document's own headings (every heading listed, every entry resolving, in document order) and that anchor links in the prose resolve. So a push touching **`README.md`** can fail CI here on its content alone, unlike anywhere else in the fleet — watch that one. Other Markdown (this file, `CHANGELOG.md`, `TODO_DEFERRED.md`, briefs) is read by no test, and needs no watch.
+**This repo tests its documentation.** `tests/test_docs.py` runs `spiritlevel` under `pytest`, so it runs in CI: every tracked Markdown file's links must resolve (anchors, links to files, nothing leaving the repository), and the README's table of contents must list every heading, in document order — set by `complete-toc` in `[tool.spiritlevel.links]` in `pyproject.toml`. So a push touching **any tracked Markdown** can fail CI on its content alone; watch it. `spiritlevel links` runs the same check from the command line.
 
 ### Linting
 

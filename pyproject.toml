@@ -78,7 +78,12 @@ dev = [
     "build",
     # For validating .github/workflows/*.yml during local dev (not used at runtime).
     "pyyaml>=6.0.3",
+    # `tests/test_docs.py`: the docs' links and tables of contents resolve.
+    "spiritlevel>=0.1.0",
 ]
+
+[tool.spiritlevel.links]
+complete-toc = ["README.md"]   # its table of contents lists every heading
 
 [tool.pdm.version]
 # The `file` source tells pdm to look for a line in a file that matches the regex `__version__ = ".*"`.

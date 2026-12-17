@@ -5,7 +5,7 @@
 groups = ["default", "dev"]
 strategy = ["inherit_metadata"]
 lock_version = "4.5.1"
-content_hash = "sha256:08c6a0a59d86c81a239eca0660cf356e82b3b49168402ff89e70065763cd883e"
+content_hash = "sha256:1a1c90a8b8d0c9511a6982335406e6b873422f7f2315b1e3514b0dcd1a098d55"
 
 [[metadata.targets]]
 requires_python = ">=3.10,<3.16"
@@ -1432,6 +1432,20 @@ groups = ["dev"]
 files = [
     {file = "sphinxcontrib_serializinghtml-2.0.0-py3-none-any.whl", hash = "sha256:6e2cb0eef194e10c27ec0023bfeb25badbbb5868244cf5bc5bdc04e4464bf331"},
     {file = "sphinxcontrib_serializinghtml-2.0.0.tar.gz", hash = "sha256:e9d912827f872c029017a53f0ef2180b327c3f7fd23c87229f7a8e8b70031d4d"},
+]
+
+[[package]]
+name = "spiritlevel"
+version = "0.1.0"
+requires_python = ">=3.10"
+summary = "Checks that a repository's docs and code still agree with each other."
+groups = ["dev"]
+dependencies = [
+    "tomli>=1.1; python_version < \"3.11\"",
+]
+files = [
+    {file = "spiritlevel-0.1.0-py3-none-any.whl", hash = "sha256:2bde350079146d6e10a8c9031ca6350d8911ebe99b4e8ead07332fb113489e42"},
+    {file = "spiritlevel-0.1.0.tar.gz", hash = "sha256:b4325fca150fd4fb924430d33aa2761f6ebcb8ca2082f7ad3f7a8e61fec82554"},
 ]
 
 [[package]]
