@@ -79,7 +79,7 @@ dev = [
     # For validating .github/workflows/*.yml during local dev (not used at runtime).
     "pyyaml>=6.0.3",
     # `tests/test_docs.py`: the docs' links and tables of contents resolve.
-    "spiritlevel>=0.1.0",
+    "spiritlevel>=0.2.0",
 ]
 
 [tool.spiritlevel.links]

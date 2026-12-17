@@ -7,26 +7,20 @@ broken on purpose.
 """
 
 import pathlib
-import subprocess
 
 import pytest
 from spiritlevel.config import load_settings
-from spiritlevel.links import check_repo
+from spiritlevel.links import NotInGitWorkTree, check_project
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
-def _in_git_work_tree():
-    result = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--is-inside-work-tree"],
-                            capture_output=True, text=True)
-    return result.returncode == 0 and result.stdout.strip() == "true"
-
-
-@pytest.mark.skipif(not _in_git_work_tree(), reason="the documents to check are the ones git tracks")
 def test_docs_links_and_tables_of_contents_resolve():
-    settings = load_settings(ROOT, "links")
-    complete_toc = settings.get("complete-toc", ())
+    complete_toc = load_settings(ROOT, "links").get("complete-toc", ())
     assert "README.md" in complete_toc, "the README's table of contents is meant to list every heading"
-    results, n_checked = check_repo(ROOT, complete_toc=complete_toc, exclude=settings.get("exclude", ()))
+    try:
+        results, n_checked = check_project(ROOT)
+    except NotInGitWorkTree:
+        pytest.skip("the documents to check are the ones git tracks")
     assert n_checked > 0, "no tracked Markdown found, so this test checked nothing"
     assert results == {}, results
