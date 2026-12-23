@@ -151,7 +151,13 @@ class DotWriter(Writer):
 
     def start_graph(self):
         self.write("digraph G {")
-        self.write("    graph [" + self.options + "];")
+        # graphviz derives one rank per cluster unless newrank is set, and the
+        # ranks it derives that way can be unsatisfiable once an edge crosses
+        # clusters, which is what makes some grouped drawings fail to lay out.
+        options = self.options
+        if self.grouped:
+            options = f"{options}, newrank=true" if options else "newrank=true"
+        self.write("    graph [" + options + "];")
         self.indent()
 
     def start_subgraph(self, graph):
