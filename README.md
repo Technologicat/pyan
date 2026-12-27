@@ -411,7 +411,7 @@ pyan3 --module-level src/ --dot -c -e >modules.dot
 
 The module-level mode has its own set of options (separate from the call-graph mode). Use `pyan3 --module-level --help` for the full list. Key options:
 
-- `--dot`, `--svg`, `--html`, `--tgf`, `--yed`, `--text` — output format (default: dot)
+- `--dot`, `--svg`, `--html`, `--tgf`, `--yed`, `--text` — select an output format explicitly. Without a format flag, the CLI emits no graph (`-C` alone prints the cycle report)
 - `-c`, `--colored` — color by package
 - `-g`, `--grouped` — group by namespace
 - `-e`, `--nested-groups` — nested subgraph clusters (implies `-g`)
