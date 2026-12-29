@@ -690,7 +690,11 @@ def main(cli_args=None):
         else:
             unique_cycles = set()
             for _prefix, cycle in cycles:
-                unique_cycles.add(tuple(cycle))
+                # DFS stops at the first repeat, so each module occurs once before
+                # the closing step. Start at the smallest name and keep the direction.
+                ring = cycle[:-1]
+                start = ring.index(min(ring))
+                unique_cycles.add(tuple(ring[start:] + ring[: start + 1]))
             print(f"Detected the following import cycles (n_results={len(unique_cycles)}).")
 
             def stats():
