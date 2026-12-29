@@ -482,8 +482,40 @@ class TestCLI:
 
     def test_cycles_output(self, capsys):
         main(fixture_files() + ["--cycles", "--root", FIXTURE_DIR])
-        captured = capsys.readouterr()
-        assert "import cycles" in captured.out.lower() or "cycle" in captured.out.lower()
+        report = capsys.readouterr().out
+        # Seven cycles including the implicit dependencies on package initialization.
+        assert "(n_results=7)" in report
+        assert "('pkg_b.__init__', 'pkg_b.beta', 'pkg_b.__init__')" in report
+
+    def test_cycles_ignore_starting_point_in_report_and_stats(self, tmp_path, capsys):
+        # Counting every starting point gives the longer cycle more weight (#150).
+        pkg = tmp_path / "p"
+        pkg.mkdir()
+        (pkg / "__init__.py").write_text("")
+        (pkg / "a.py").write_text("from . import b\n")
+        (pkg / "b.py").write_text("from . import a, c\n")
+        (pkg / "c.py").write_text("from . import d\n")
+        (pkg / "d.py").write_text("from . import b\n")
+
+        main([str(pkg), "--cycles", "--root", str(tmp_path)])
+        header, stats, *cycles = capsys.readouterr().out.splitlines()
+        assert "(n_results=2)" in header
+        assert "min = 2, average = 2.5, median = 2.5, max = 3" in stats
+        assert [line.strip() for line in cycles] == [
+            "('p.a', 'p.b', 'p.a')",
+            "('p.b', 'p.c', 'p.d', 'p.b')",
+        ]
+
+    def test_cycles_keep_opposite_directions_distinct(self, tmp_path, capsys):
+        (tmp_path / "a.py").write_text("import b, c\n")
+        (tmp_path / "b.py").write_text("import a, c\n")
+        (tmp_path / "c.py").write_text("import a, b\n")
+
+        main([str(tmp_path), "--cycles", "--root", str(tmp_path)])
+        report = capsys.readouterr().out
+        assert "(n_results=5)" in report  # Three pairs and both directions around the triangle.
+        assert "('a', 'b', 'c', 'a')" in report
+        assert "('a', 'c', 'b', 'a')" in report
 
     def test_text_output(self, capsys):
         main(fixture_files() + ["--text", "--root", FIXTURE_DIR])
