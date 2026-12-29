@@ -359,7 +359,7 @@ Install graphviz (e.g. via `sudo apt install graphviz`) and modify `source/conf.
 # modify extensions
 extensions = [
   ...
-  "sphinx.ext.graphviz"
+  "sphinx.ext.graphviz",
   "pyan.sphinx",
 ]
 
