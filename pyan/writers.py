@@ -123,11 +123,34 @@ class TextWriter(Writer):
         except TypeError:
             self.outstream = sys.stdout
 
-        # Build adjacency: source label → sorted list of (flavor, target label)
+        # Display labels need not be unique (e.g. two modules' `process` functions).
+        # Associate each endpoint with a unique text label, preserving labels
+        # that are already unambiguous. Never merge nodes by display text.
+        by_label = {}
+        for edge in self.graph.edges:
+            for node in (edge.source, edge.target):
+                by_label.setdefault(node.label, {})[node] = None
+        occupied = set(by_label)
+        labels = {}
+        for label, nodes in sorted(by_label.items()):
+            if len(nodes) == 1:
+                labels[next(iter(nodes))] = label
+                continue
+            for node in sorted(nodes, key=lambda n: (n.qualified_name or n.id, n.id, n.flavor, n.tooltip)):
+                base = f"{label} [{node.qualified_name or node.id}]"
+                unique = base
+                number = 2
+                while unique in occupied:
+                    unique = f"{base} ({number})"
+                    number += 1
+                occupied.add(unique)
+                labels[node] = unique
+
+        # Build adjacency: unique source label → sorted (flavor, unique target label).
         adj = {}
         for edge in self.graph.edges:
-            src = edge.source.label
-            tgt = edge.target.label
+            src = labels[edge.source]
+            tgt = labels[edge.target]
             tag = "D" if edge.flavor == "defines" else "U"
             adj.setdefault(src, []).append((tag, tgt))
 
