@@ -77,9 +77,10 @@ class VisualNode:
     A node in the output graph: colors, internal ID, human-readable label, ...
     """
 
-    def __init__(self, id, label="", flavor="", fill_color="", text_color="", group="", tooltip=""):
+    def __init__(self, id, label="", flavor="", fill_color="", text_color="", group="", tooltip="", qualified_name=None):
         self.id = id  # graphing software friendly label (no special chars)
         self.label = label  # human-friendly label
+        self.qualified_name = qualified_name  # unsanitized identity for plain-text disambiguation
         self.flavor = flavor
         self.fill_color = fill_color
         self.text_color = text_color
@@ -263,6 +264,7 @@ class VisualGraph:
                 text_color=text_RGB,
                 group=idx,
                 tooltip=make_tooltip(node),
+                qualified_name=node.get_name(),
             )
             nodes_dict[node] = visual_node
 
