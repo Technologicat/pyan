@@ -413,6 +413,35 @@ class TestImportVisitor:
         alpha_targets = {n.get_name() for n in visitor.uses_edges.get(visitor.nodes["pkg_a.alpha"][0], ())}
         assert "pkg_b" in alpha_targets
 
+    def test_relative_import_of_a_package_attribute(self, tmp_path):
+        pkg = tmp_path / "pkg"
+        pkg.mkdir()
+        init = pkg / "__init__.py"
+        init.write_text("VALUE = 42\n")
+        user = pkg / "user.py"
+        user.write_text("from . import VALUE as answer\n")
+        visitor = ImportVisitor([str(user), str(init)], logging.getLogger(__name__), root=str(tmp_path))
+
+        visitor.prepare_graph()
+        assert visitor.uses_edges[visitor.nodes["pkg.user"][0]] == {visitor.nodes["pkg"][0]}
+
+    def test_relative_import_resolves_each_name_against_the_analyzed_set(self):
+        # Both the package attribute and the sibling module are imported before
+        # their sources are visited. Neither of those sources imports anything.
+        visitor = ImportVisitor.from_sources([
+            ("from .. import VALUE, helper", "pkg.sub.user"),
+            ("from . import helper, sub", "pkg.other"),
+            ("VALUE = 42", "pkg.__init__"),
+            ("", "pkg.sub.__init__"),
+            ("", "pkg.helper"),
+        ])
+
+        visitor.prepare_graph()
+        user = visitor.nodes["pkg.sub.user"][0]
+        other = visitor.nodes["pkg.other"][0]
+        assert {n.get_name() for n in visitor.uses_edges[user]} == {"pkg", "pkg.helper"}
+        assert {n.get_name() for n in visitor.uses_edges[other]} == {"pkg.helper", "pkg.sub"}
+
     def test_with_init_keeps_the_package_addressable(self, visitor):
         # Under --init the __init__ module is drawn separately, and an import of
         # the package still has to find it.
