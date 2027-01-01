@@ -632,7 +632,7 @@ Only classes and modules bind, and only ordinary parameters.
 
 Classes and modules, because pyan resolves an attribute by looking in the target's *scope*, and for both of those the scope is exactly the attribute namespace. `def f(mod: mymodule): mod.helper()` resolves, provided `mymodule` is in the analyzed set.
 
-A function's scope is not — though not because functions have no attributes. `helper.marker = Thing` is recorded, and `helper.marker()` resolves; the binding simply lands in the same dictionary as `helper`'s local variables, and nothing separates the two at the point of lookup. So binding a parameter to a function would resolve `cb.stash.method()` against a local named `stash` and draw a call that cannot happen. That is a limitation of this analyzer rather than a fact about Python, and a fixable one — the scope already records which names are locals — but nothing exploits that yet.
+A function's local variables live in a different namespace from attributes assigned to the function itself. For example, after `helper.marker = Thing`, `helper.marker()` resolves to `Thing` even if `helper` also has a local variable named `marker`. An annotation naming a function still doesn't bind the parameter to that particular callable.
 
 Ordinary parameters, because on `*args` / `**kwargs` the annotation describes the *element* type while the parameter itself is a tuple or a dict. Subscripting one does resolve, though, since a single element is exactly what the annotation describes — both `def f(*items: Thing): items[0].method()` and `def g(**opts: Thing): opts["k"].method()` reach `Thing.method`. Any other subscript resolves to nothing, pyan not tracking what a container holds.
 

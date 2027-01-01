@@ -40,6 +40,7 @@ from .recognizers import (
 # On 3.12, symtable.get_type() returns the raw string 'type parameter';
 # on 3.13+, it returns SymbolTableType.TYPE_PARAMETERS (value='type parameters').
 _TYPE_PARAMS_SCOPE_TYPES = frozenset({"type parameter", "type parameters"})
+_FUNCTION_FLAVORS = (Flavor.FUNCTION, Flavor.METHOD, Flavor.STATICMETHOD, Flavor.CLASSMETHOD)
 
 
 def _is_type_params_scope(table):
@@ -229,6 +230,7 @@ class CallGraphVisitor(ast.NodeVisitor):
 
         # data gathered from analysis
         self.scopes = {}  # fully qualified name of namespace: Scope object
+        self._function_attributes = {}  # function Node -> attributes assigned on the function object
 
         self.class_base_ast_nodes = {}  # pass 1: class Node: list of AST nodes
         self.class_base_nodes = {}  # pass 2: class Node: list of Node objects (local bases, no recursion)
@@ -830,11 +832,8 @@ class CallGraphVisitor(ast.NodeVisitor):
 
         Classes and modules bind, and nothing else. Attribute resolution looks
         the name up in the target's *scope*, and for those two the scope is
-        exactly the attribute namespace. A function's scope holds its locals and
-        any attributes assigned to it in one dictionary, undistinguished at
-        lookup, so binding a parameter to a function would resolve
-        `cb.stash.method()` against a local `stash` and draw a call that cannot
-        happen.
+        exactly the attribute namespace. An annotation naming a function
+        does not tell us which callable will be passed in.
 
         `*args` and `**kwargs` are not bound: their annotation describes the
         element type, where the parameter itself is a tuple or a dict. The
@@ -1134,6 +1133,12 @@ class CallGraphVisitor(ast.NodeVisitor):
             elif isinstance(obj_node, Node) and obj_node.namespace is not None:
                 tgt_name = node.attr
                 from_node = self.get_node_of_current_namespace()
+                if obj_node.flavor in _FUNCTION_FLAVORS:
+                    # Synthesizing helper.attr here could reuse a nested def of
+                    # that name. Only the reference to helper itself is known.
+                    if not self._within(from_node, obj_node):
+                        self.add_uses_edge(from_node, obj_node)
+                    return None
                 ns = obj_node.get_name()  # fully qualified namespace **of attr**
                 to_node = self.get_node(ns, tgt_name, node, flavor=Flavor.ATTRIBUTE)
                 self.logger.debug(
@@ -1933,12 +1938,10 @@ class CallGraphVisitor(ast.NodeVisitor):
             obj_node, attr_name = self.resolve_attribute(ast_node.value)
 
             if isinstance(obj_node, Node) and obj_node.namespace is not None:
-                ns = obj_node.get_name()  # fully qualified namespace **of attr**
-                if ns in self.scopes:  # imported modules not in the set of analyzed files are not seen by Pyan
-                    sc = self.scopes[ns]
-                    if attr_name in sc.defs:
-                        self.logger.debug(f"Resolved to attr {ast_node.attr} of {sc.defs[attr_name]}")
-                        return sc.defs[attr_name], ast_node.attr
+                bindings = self._attribute_bindings(obj_node)
+                if bindings is not None and attr_name in bindings:
+                    self.logger.debug(f"Resolved to attr {ast_node.attr} of {bindings[attr_name]}")
+                    return bindings[attr_name], ast_node.attr
 
             # It may happen that ast_node.value has no corresponding graph Node,
             # if this is a forward-reference, or a reference to a file
@@ -2253,6 +2256,17 @@ class CallGraphVisitor(ast.NodeVisitor):
     ###########################################################################
     # Attribute getter and setter
 
+    def _attribute_bindings(self, obj_node):
+        """The object's attribute namespace, or None for an unanalyzed object."""
+        scope = self.scopes.get(obj_node.get_name())
+        if scope is None:
+            return None
+        if obj_node.flavor in _FUNCTION_FLAVORS:
+            # A function's lexical scope describes its body, not the function
+            # object. A local and an assigned attribute can even share a name.
+            return self._function_attributes.setdefault(obj_node, {})
+        return scope.defs
+
     def get_attribute(self, ast_node):
         """Get value of an ast.Attribute.
 
@@ -2287,15 +2301,12 @@ class CallGraphVisitor(ast.NodeVisitor):
             if ns in ("Num", "Str"):  # TODO: other types?
                 return obj_node, self.get_node(ns, attr_name, None, flavor=Flavor.ATTRIBUTE)
 
-            # look up attr_name in the given namespace, return Node or None
-            def lookup(ns):
-                if ns in self.scopes:
-                    sc = self.scopes[ns]
-                    if attr_name in sc.defs:
-                        return sc.defs[attr_name]
+            def lookup(owner):
+                bindings = self._attribute_bindings(owner)
+                if bindings is not None:
+                    return bindings.get(attr_name)
 
-            # first try directly in object's ns (this works already in pass 1)
-            value_node = lookup(ns)
+            value_node = lookup(obj_node)
             if value_node is not None:
                 return obj_node, value_node
 
@@ -2304,8 +2315,7 @@ class CallGraphVisitor(ast.NodeVisitor):
             #
             if obj_node in self.mro:
                 for base_node in tail(self.mro[obj_node]):  # the first element is always obj itself
-                    ns = base_node.get_name()
-                    value_node = lookup(ns)
+                    value_node = lookup(base_node)
                     if value_node is not None:
                         break
                 else:
@@ -2333,10 +2343,9 @@ class CallGraphVisitor(ast.NodeVisitor):
         obj_node, attr_name = self.resolve_attribute(ast_node)
 
         if isinstance(obj_node, Node) and obj_node.namespace is not None:
-            ns = obj_node.get_name()  # fully qualified namespace **of attr**
-            if ns in self.scopes:
-                sc = self.scopes[ns]
-                sc.defs[attr_name] = new_value
+            bindings = self._attribute_bindings(obj_node)
+            if bindings is not None:
+                bindings[attr_name] = new_value
                 return True
         return False
 
