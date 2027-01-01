@@ -98,3 +98,59 @@ def test_calls_inside_a_target_are_uses(v, callee):
     """Python evaluates a target's index and base before storing: `table[slot_index()] = 1` calls it."""
     uses = get_in_dict(v.uses_edges, f"{PREFIX}.store_through_targets")
     get_node(uses, f"{PREFIX}.{callee}")
+
+
+# --- Attributes on named functions ---
+
+
+def test_function_locals_are_not_attributes():
+    v = CallGraphVisitor.from_sources([("""
+class Local:
+    @staticmethod
+    def run(): pass
+
+def helper():
+    stash = Local
+    def hidden(): pass
+    hidden()
+    stash.run()
+
+def caller():
+    helper.stash()
+    helper.stash.run()
+    helper.hidden()
+""", "mod")])
+    inside = {n.get_name() for n in get_in_dict(v.uses_edges, "mod.helper")}
+    outside = {n.get_name() for n in get_in_dict(v.uses_edges, "mod.caller")}
+    assert {"mod.Local.run", "mod.helper.hidden"} <= inside
+    assert outside.isdisjoint({"mod.Local", "mod.Local.run", "mod.helper.hidden"})
+    assert "mod.helper" in outside
+
+
+def test_function_attribute_and_local_can_share_a_name():
+    # The reader is analyzed before the assignment. By the second pass the
+    # attribute must survive revisiting the function body and its local binding.
+    v = CallGraphVisitor.from_sources([("""
+class Local:
+    @staticmethod
+    def run(): pass
+
+class Exported:
+    @staticmethod
+    def run(): pass
+
+def helper():
+    stash = Local
+    stash.run()
+
+def caller():
+    helper.stash()
+    helper.stash.run()
+
+helper.stash = Exported
+""", "mod")])
+    inside = {n.get_name() for n in get_in_dict(v.uses_edges, "mod.helper")}
+    outside = {n.get_name() for n in get_in_dict(v.uses_edges, "mod.caller")}
+    assert "mod.Local.run" in inside
+    assert {"mod.Exported", "mod.Exported.run"} <= outside
+    assert outside.isdisjoint({"mod.Local", "mod.Local.run"})

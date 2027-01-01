@@ -151,6 +151,19 @@ def test_namespace_object_simplenamespace():
     assert "thingy" in _scope_defs(v, "mymod.ns")
 
 
+def test_constructor_lookup_distinguishes_function_attributes_from_locals():
+    v = CallGraphVisitor.from_sources([("""
+from types import SimpleNamespace
+def helper():
+    make = SimpleNamespace
+helper.factory = SimpleNamespace
+real = helper.factory()
+spurious = helper.make()
+""", "mod")])
+    assert _namespace_object_node(v, "mod.real") is not None
+    assert _namespace_object_node(v, "mod.spurious") is None
+
+
 def test_namespace_object_argparse_namespace():
     """``import argparse; cfg = argparse.Namespace(thingy=baa)``."""
     v = CallGraphVisitor.from_sources([

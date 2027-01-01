@@ -250,8 +250,9 @@ def _resolve_constructor_fqn(visitor, func_ast):
         if not isinstance(obj_node, Node) or obj_node.namespace is None:
             return None
         ns = obj_node.get_name()
-        if ns in visitor.scopes and attr_name in visitor.scopes[ns].defs:
-            resolved = visitor.scopes[ns].defs[attr_name]
+        bindings = visitor._attribute_bindings(obj_node)
+        if bindings is not None:
+            resolved = bindings.get(attr_name)
             if isinstance(resolved, Node):
                 return _fqn_of_node(resolved)
         # Unanalyzed-module case: reconstruct from the dotted path.
