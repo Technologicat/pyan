@@ -94,6 +94,7 @@ class ImportVisitor(ast.NodeVisitor):
         self.fullpaths = {}  # modname: fullpath
         self.logger = logger
         self._absolute_imports = set()
+        self._relative_names = set()
         root_was_inferred = root is None
         self.root = infer_root(filenames) if root_was_inferred else root
         self.analyze(filenames)
@@ -122,6 +123,7 @@ class ImportVisitor(ast.NodeVisitor):
         self.fullpaths = {}
         self.logger = logger or logging.getLogger(__name__)
         self._absolute_imports = set()
+        self._relative_names = set()
         self.root = ""
         for source, module_name in sources:
             if isinstance(source, ast.AST):
@@ -131,6 +133,7 @@ class ImportVisitor(ast.NodeVisitor):
                 continue
             self.current_module = module_name
             self.fullpaths[module_name] = module_name  # use module name as stand-in
+            self.modules.setdefault(module_name, set())  # include leaves, just as in analyze()
             self.visit(tree)
         return self
 
@@ -230,7 +233,8 @@ class ImportVisitor(ast.NodeVisitor):
             for alias in node.names:
                 self.add_dependency(f"{absname}.{alias.name}")
 
-        # from . import foo  -->  module = None; now the **names** refer to modules
+        # In `from . import foo`, foo may be a submodule or a name in __init__.py.
+        # Keep these imports distinct until the whole analyzed set is known.
         else:
             for alias in node.names:
                 self.logger.debug(
@@ -241,6 +245,7 @@ class ImportVisitor(ast.NodeVisitor):
                 absname = resolve_import(current=self.current_module, target=alias.name, level=node.level, logger=self.logger)
                 if node.level > 0:
                     self.logger.debug(f"    resolved relative import to '{absname}'")
+                self._relative_names.add((self.current_module, absname))
                 self.add_dependency(absname)
 
     # --------------------------------------------------------------------------------
@@ -372,6 +377,11 @@ class ImportVisitor(ast.NodeVisitor):
                 continue
             for d in deps:
                 n_to = target_of.get(d)
+                if n_to is None and (m, d) in self._relative_names:
+                    # No such submodule or subpackage. Only this form of import
+                    # falls back to the package, not e.g. `import pkg.missing`.
+                    package, _ = split_module_name(d)
+                    n_to = node_of.get(f"{package}.__init__")
                 # An `__init__.py` naming its own package absolutely — `from harbor
                 # import quay`, written in `harbor/__init__.py` — resolves to the
                 # node the import is written in. A module does not depend on itself,
